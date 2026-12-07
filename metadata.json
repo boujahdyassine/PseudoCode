@@ -1,0 +1,6 @@
+{
+  "name": "PseudoCode GI1-2 Desktop",
+  "description": "Offline Windows desktop wrapper and GitHub Actions .exe build for PseudoCode GI1-2 (FSA-Taroudant).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

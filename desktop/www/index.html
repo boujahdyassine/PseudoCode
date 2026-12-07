@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PseudoCode GI1-2 — Pr. TAHA Anass (FSA-Taroudant)</title>
+    <meta name="description" content="Simulateur et éditeur de pseudocode interactif pour le cours d'Algorithmique GI1-2 de la Faculté des Sciences Appliquées de Taroudant (FSA-Taroudant), dispensé par le Pr. TAHA Anass.">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <!-- Header Principal -->
+    <header class="app-header">
+        <div class="brand-section">
+            <div class="logo-icon" aria-hidden="true">&lt;/&gt;</div>
+            <div class="brand-info">
+                <h1>
+                    PseudoCode GI1-2
+                    <span class="fsat-badge">FSA-Taroudant</span>
+                </h1>
+            </div>
+        </div>
+        <div class="header-actions">
+            <button id="btn-help" class="btn-header" type="button" title="Guide de syntaxe du cours">
+                <span>📖</span> Aide & Syntaxe
+            </button>
+            <button id="theme-toggle" class="btn-header" type="button" title="Basculer Thème Clair/Sombre">
+                <span id="theme-icon">☀️</span>
+                <span id="theme-text">Mode Clair</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Corps Principal de l'Application -->
+    <main class="app-container" id="app-container">
+
+        <!-- Barre Latérale Rétractable : Exemples du Cours -->
+        <aside class="sidebar" id="sidebar" aria-label="Exemples du cours">
+            <div class="sidebar-header">
+                <h2>Exemples du Cours</h2>
+                <button id="btn-toggle-sidebar" class="btn-sidebar-toggle" type="button" title="Masquer la barre latérale">
+                    <span>◀</span>
+                </button>
+            </div>
+            <ul id="examples-list" class="sidebar-list">
+                <!-- Généré dynamiquement par app.js -->
+            </ul>
+        </aside>
+
+        <!-- Zone Centrale : Éditeur de Code & Barre d'Outils -->
+        <section class="editor-pane" id="editor-pane" aria-label="Éditeur de code">
+            <!-- Barre Supérieure de l'Éditeur (Exemples, Titre et Boutons Annuler / Rétablir) -->
+            <div class="editor-top-bar">
+                <div class="editor-top-left">
+                    <button id="btn-open-sidebar" class="btn-sidebar-open" type="button" title="Afficher les exemples du cours">
+                        <span>📚</span> Exemples
+                    </button>
+                    <span class="editor-title-tag">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        Éditeur Pseudocode
+                    </span>
+                </div>
+                <div class="editor-top-actions">
+                    <button id="btn-undo" class="editor-history-btn" type="button" title="Annuler (Ctrl+Z)">
+                        <span class="hist-icon">↩</span> Annuler
+                    </button>
+                    <button id="btn-redo" class="editor-history-btn" type="button" title="Rétablir (Ctrl+Shift+Z ou Ctrl+Y)">
+                        <span class="hist-icon">↪</span> Rétablir
+                    </button>
+                </div>
+            </div>
+
+            <!-- Conteneur Principal : Espace d'Édition + Panneau Vertical 2 Colonnes -->
+            <div class="editor-main-layout">
+                <div class="editor-workspace">
+                    <div id="line-numbers" class="line-numbers"></div>
+                    <div class="editor-wrapper">
+                        <div id="active-line-marker" class="active-line-marker"></div>
+                        <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
+                        <textarea id="code-input" class="code-input" spellcheck="false" placeholder="// Saisissez votre algorithme ici..." aria-label="Éditeur de pseudocode"></textarea>
+                    </div>
+                </div>
+
+                <!-- Panneau Vertical 2 Colonnes : Raccourcis, Contrôle, Boucles & Symboles -->
+                <aside class="shortcuts-panel-vertical" id="shortcuts-bar" aria-label="Palette de raccourcis et structures">
+                    <!-- Généré dynamiquement en 2 colonnes par app.js -->
+                </aside>
+            </div>
+
+            <!-- Barre de Contrôles & Exécution Pas-à-Pas -->
+            <div class="controls-bar">
+                <div class="controls-row-buttons">
+                    <button id="btn-run" class="btn-action btn-run" type="button" title="Exécuter en continu">
+                        <span>▶</span> Exécuter
+                    </button>
+
+                    <div class="btn-group">
+                        <button id="btn-prev" class="btn-action" type="button" disabled title="Étape précédente">
+                            <span>‹</span> Précédent
+                        </button>
+                        <button id="btn-play" class="btn-action" type="button" disabled title="Lecture automatique">
+                            <span>▶</span> Lecture
+                        </button>
+                        <button id="btn-next" class="btn-action" type="button" title="Avancer d'une étape (Pas-à-pas)">
+                            Suivant <span>›</span>
+                        </button>
+                        <button id="btn-reset" class="btn-action" type="button" title="Réinitialiser l'état">
+                            <span>↺</span> Réinitialiser
+                        </button>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Vitesse :</span>
+                        <select id="speed-select" class="speed-select" title="Vitesse de défilement pas-à-pas">
+                            <option value="0.5">0.5x</option>
+                            <option value="1" selected>1.0x</option>
+                            <option value="2">2.0x</option>
+                            <option value="5">5.0x</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Timeline Scrubber -->
+                <div class="timeline-row">
+                    <input type="range" id="timeline-slider" class="timeline-slider" min="0" max="0" value="0" aria-label="Position dans l'exécution pas-à-pas">
+                    <span id="step-badge" class="step-badge">Étape 0 / 0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Séparateur horizontal redimensionnable (Éditeur <-> Panneau de droite) -->
+        <div id="resizer-horizontal" class="resizer-col" title="Glisser pour redimensionner l'éditeur et les panneaux"></div>
+
+        <!-- Zone Droite : Table des Variables & Console d'Exécution -->
+        <section class="output-pane" id="output-pane" aria-label="Panneau de débogage et sortie">
+            <!-- Table des Variables & Visualisation des Matrices -->
+            <div class="pane-section variables-section" id="variables-section">
+                <div class="section-header">
+                    <h2>
+                        <span>📊</span> Variables & Matrices
+                    </h2>
+                </div>
+                <div id="variables-content" class="variables-content">
+                    <div class="empty-state">Aucune variable active. Lancez l'exécution pour inspecter l'état mémoire.</div>
+                </div>
+            </div>
+
+            <!-- Séparateur vertical redimensionnable (Variables <-> Console) -->
+            <div id="resizer-vertical" class="resizer-row" title="Glisser pour redimensionner la console et les variables"></div>
+
+            <!-- Console d'Exécution (Ecrire / Lire) -->
+            <div class="pane-section console-section" id="console-section">
+                <div class="section-header">
+                    <h2>
+                        <span>💻</span> Console d'Exécution
+                    </h2>
+                    <div class="section-actions">
+                        <button id="btn-clear-console" class="btn-icon-tiny" type="button" title="Effacer la console">Effacer</button>
+                    </div>
+                </div>
+
+                <div id="console-output" class="console-output" aria-live="polite"></div>
+
+                <!-- Barre de Saisie Interactive (secours) -->
+                <div id="console-input-bar" class="console-input-bar">
+                    <span id="console-prompt-label" class="console-prompt-label">Lire &gt;</span>
+                    <input type="text" id="console-text-input" class="console-text-input" autocomplete="off" placeholder="Entrez la valeur puis Validez...">
+                    <button id="btn-submit-input" class="btn-submit-input" type="button">Valider</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modale Popup Mise en Valeur pour l'instruction LIRE -->
+    <div id="modal-lire" class="modal-overlay modal-lire-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-lire-title">
+        <div class="modal-box modal-lire-box">
+            <div class="modal-lire-header">
+                <div class="modal-lire-icon">📥</div>
+                <div>
+                    <h3 id="modal-lire-title">Saisie Utilisateur : Instruction LIRE</h3>
+                    <p class="modal-lire-subtitle">L'algorithme est en attente d'une valeur pour continuer.</p>
+                </div>
+            </div>
+            <div class="modal-lire-body">
+                <div class="lire-info-grid">
+                    <div class="lire-info-card">
+                        <span class="lire-info-label">Variable cible :</span>
+                        <span id="modal-lire-var-name" class="lire-info-val lire-highlight-var">variable</span>
+                    </div>
+                    <div class="lire-info-card">
+                        <span class="lire-info-label">Type attendu :</span>
+                        <span id="modal-lire-var-type" class="lire-info-val lire-highlight-type">Entier</span>
+                    </div>
+                </div>
+
+                <div id="modal-lire-context" class="lire-context-prompt">
+                    <span class="lire-prompt-tag">Dernier affichage :</span>
+                    <span id="modal-lire-last-msg" class="lire-prompt-msg">""</span>
+                </div>
+
+                <div class="lire-input-container">
+                    <label for="modal-lire-input-field" class="lire-field-label">Entrez la valeur :</label>
+                    <div class="lire-input-wrapper">
+                        <input type="text" id="modal-lire-input-field" class="modal-lire-input" autocomplete="off" placeholder="Saisissez la valeur..." autofocus>
+                        <button type="button" id="btn-modal-lire-submit" class="btn-lire-submit">
+                            <span>✓</span> Valider (Entrée ↵)
+                        </button>
+                    </div>
+                    <div id="modal-lire-error" class="modal-lire-error"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modale d'Aide & Référence Syntaxe Officielle GI1-2 -->
+    <div id="modal-guide" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="modal-title">
+                    <span>📘</span> Référentiel de Syntaxe Pseudocode — Pr. TAHA Anass (FSA-Taroudant)
+                </h3>
+                <button id="modal-close" class="modal-close" type="button" aria-label="Fermer la boîte d'aide">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <!-- 1. Structure Globale de l'Algorithme -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>🏛️</span> 1. Structure Globale de l'Algorithme</h4>
+                        <span class="guide-tag">Squelette Officiel Universitaire</span>
+                    </div>
+                    <pre class="guide-code">Algorithme MonAlgorithme
+Constantes
+    PI ← 3.14159 : réel
+Variables
+    x, y, somme : Réels
+    notes[10] : Réels
+Début
+    // Instructions
+Fin</pre>
+                    <p class="guide-desc">Structure canonique des cours et examens universitaires d'algorithmique : en-tête, déclarations explicites, bloc Début...Fin.</p>
+                </div>
+
+                <!-- 2. Identificateurs & Typage Strict -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>🏷️</span> 2. Identificateurs & Typage Strict</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>📐</span> Règles des Identificateurs</div>
+                            <p class="guide-desc">• Débute par une lettre alphabétique : <code>[A-Za-z][A-Za-z0-9_]*</code></p>
+                            <p class="guide-desc">• Uniquement des lettres, chiffres et underscores (<code>_</code>). Les espaces et symboles spéciaux sont formellement interdits.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>⬅️</span> Opérateur d'Affectation & Contrôle</div>
+                            <pre class="guide-code">identifiant ← expression</pre>
+                            <p class="guide-desc">Flèche gauche <code>←</code> obligatoire. Contrôle strict de compatibilité de type (impossible d'affecter une chaîne à un entier).</p>
+                        </div>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>🔡</span> Types Primitifs Reconnus & Tolérance Orthographique</div>
+                        <table class="guide-table">
+                            <thead>
+                                <tr>
+                                    <th>Type Standard</th>
+                                    <th>Équivalents & Tolérances acceptées</th>
+                                    <th>Exemples de Valeurs</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>entier</strong></td>
+                                    <td><code>entier</code>, <code>entiers</code>, <code>int</code></td>
+                                    <td><code>42</code>, <code>-17</code>, <code>0</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>réel</strong></td>
+                                    <td><code>réel</code>, <code>reel</code>, <code>réels</code>, <code>reels</code>, <code>float</code></td>
+                                    <td><code>3.14</code>, <code>-0.5</code>, <code>10.0</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>caractère</strong></td>
+                                    <td><code>caractère</code>, <code>caractere</code>, <code>caractères</code>, <code>char</code></td>
+                                    <td>Entre apostrophes simples : <code>'A'</code>, <code>'+'</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>chaîne</strong></td>
+                                    <td><code>chaîne</code>, <code>chaine</code>, <code>chaînes</code>, <code>string</code></td>
+                                    <td>Entre guillemets doubles : <code>"Bonjour FSA-Taroudant"</code></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>booléen</strong></td>
+                                    <td><code>booléen</code>, <code>booleen</code>, <code>booléens</code>, <code>bool</code></td>
+                                    <td><code>VRAI</code> ou <code>FAUX</code></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>🔤</span> Littéraux de Chaînes & Caractères</div>
+                        <p class="guide-desc"><code>"Chaîne de caractères"</code> &nbsp;vs&nbsp; <code>'A'</code> (caractère simple)</p>
+                        <p class="guide-desc">Les chaînes utilisent obligatoirement les guillemets doubles, les caractères les apostrophes simples.</p>
+                    </div>
+                </div>
+
+                <!-- 3. Entrées & Sorties (I/O) -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>💬</span> 3. Entrées & Sorties (I/O)</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>📢</span> Instruction Ecrire(...) / Écrire(...)</div>
+                            <pre class="guide-code">Ecrire("Somme = ", somme, "\n")
+Ecrire(monTableau)   // Affiche tout le tableau sans boucle
+Ecrire()             // Saut de ligne simple</pre>
+                            <p class="guide-desc">Affiche les arguments sur la console <strong>sans retour à la ligne automatique</strong> : utilisez <code>\n</code> (ou <code>Ecrire()</code> vide) pour passer à la ligne. Accepte directement un tableau 1D ou une matrice 2D.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>📥</span> Instruction Lire(...)</div>
+                            <pre class="guide-code">Lire(variable)   ou   Lire(var1, var2)</pre>
+                            <p class="guide-desc">Lit une valeur saisie interactivement par l'utilisateur (via fenêtre de saisie dédiée) et l'affecte avec conversion et validation stricte de type.</p>
+                        </div>
+                    </div>
+                    <div class="guide-note">Note : Les mots-clés anglais INPUT et OUTPUT sont rejetés conformément aux consignes universitaires.</div>
+                </div>
+
+                <!-- 4. Structures Conditionnelles & Sélecteur -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>🔀</span> 4. Structures Conditionnelles & Sélecteur</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>⚖️</span> Condition Si ... Alors ... Sinon ... Finsi</div>
+                            <pre class="guide-code">Si condition Alors
+    instructions
+Sinon si autreCondition Alors
+    instructions
+Sinon
+    instructions
+Finsi</pre>
+                            <p class="guide-desc">Alternative simple ou multiple. Chaque <code>Si</code> ouvert doit obligatoirement se fermer par un <code>Finsi</code>.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>🧭</span> Sélecteur Multiple (Selon ... Faire)</div>
+                            <pre class="guide-code">Selon variable Faire
+    valeur1 : instructions
+    valeur2, valeur3 : instructions
+    Sinon : instructions
+FinSelon</pre>
+                            <p class="guide-desc">Aiguillage parmi des cas discrets avec clause <code>Sinon</code> par défaut optionnelle. Se clôture obligatoirement par <code>FinSelon</code>.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Boucles & Itérations -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>🔁</span> 5. Boucles & Itérations</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>🔢</span> Boucle Déterministe (Pour)</div>
+                            <pre class="guide-code">Pour i ← debut à fin [pas] Faire
+    instructions
+FinPour
+// Exemples (borne de fin exclue comme range en Python) :
+Pour i ← 0 à 10 [1] Faire    // Parcourt de 0 à 9
+Pour i ← 10 à 0 [-1] Faire   // Parcourt de 10 à 1</pre>
+                            <p class="guide-desc">Itération avec borne de fin exclue (style <code>range</code> Python). Pas automatique (+1 par défaut) ou pas explicite entre crochets (ex. <code>[2]</code>, <code>[-1]</code>). Se termine par <code>FinPour</code>.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>🔄</span> Boucle TantQue ... Faire</div>
+                            <pre class="guide-code">TantQue (condition) Faire
+    instructions
+FinTantQue</pre>
+                            <p class="guide-desc">Boucle à pré-condition : la condition est évaluée avant chaque tour (0 à N exécutions). Se ferme par <code>FinTantQue</code>.</p>
+                        </div>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>🔃</span> Boucle Répéter ... Jusqu'à</div>
+                        <pre class="guide-code">Répéter
+    instructions
+Jusqu'à (condition)</pre>
+                        <p class="guide-desc">Boucle à post-condition : s'exécute au moins une fois et s'arrête dès que la condition devient vraie.</p>
+                    </div>
+                </div>
+
+                <!-- 6. Tableaux & Matrices (1D & 2D) -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>📊</span> 6. Tableaux & Matrices (1D & 2D)</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>1️⃣</span> Déclaration de Tableau 1D & Littéraux</div>
+                            <pre class="guide-code">notes[5] : réels
+// OU syntaxe alternative :
+notes : tableau[5] de réels
+
+// Affectation globale par liste :
+notes ← [12.5, 14, 18, 10, 15]</pre>
+                            <p class="guide-desc">Tableau de taille fixe N (indices de 0 à N-1). L'affectation globale vérifie strictement que le nombre d'éléments correspond à la taille déclarée.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>2️⃣</span> Déclaration de Matrice 2D</div>
+                            <pre class="guide-code">M[3][3] : réel   OU   mat[3, 3] : entier
+// OU syntaxe alternative :
+mat : tableau[3, 3] de entier
+
+// Littéral 2D :
+mat ← [[1, 2, 3], [4, 5, 6], [7, 8, 9]]</pre>
+                            <p class="guide-desc">Matrice à 2 dimensions avec contrôle strict des bornes en ligne et colonne (indices 0 à dim1-1 et 0 à dim2-1).</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>✏️</span> Accès & Affectation 2D</div>
+                            <pre class="guide-code">mat[i, j] ← val   OU   M[i][j] ← val
+Lire(mat[i, j])</pre>
+                            <p class="guide-desc">Permet de lire, écrire ou manipuler les cellules individuelles de la matrice avec contrôle strict des bornes en ligne et colonne.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>📏</span> Taille d'un Tableau (len)</div>
+                            <pre class="guide-code">taille ← len(nomTableau)
+lignes ← len(mat, 1)
+colonnes ← len(mat, 2)</pre>
+                            <p class="guide-desc">Renvoie le nombre d'éléments alloués au tableau ou les dimensions de la matrice.</p>
+                        </div>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>🛡️</span> Contrôle Strict des Bornes</div>
+                        <pre class="guide-code">tab[i] ← valeur   |   mat[i, j] ← valeur</pre>
+                        <p class="guide-desc">Déclenche immédiatement une erreur <code>IndexOutOfBounds</code> si l'indice dépasse les dimensions allouées en mémoire.</p>
+                    </div>
+                </div>
+
+                <!-- 7. Opérateurs & Symboles -->
+                <div class="guide-block">
+                    <div class="guide-block-header">
+                        <h4><span>⚡</span> 7. Opérateurs & Symboles</h4>
+                    </div>
+                    <div class="guide-grid-2">
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>⚖️</span> Opérateurs de Comparaison</div>
+                            <pre class="guide-code">= (égal), ≠ ou <> (différent)
+< , <= ou ≤ , > , >= ou ≥</pre>
+                            <p class="guide-desc">Symboles mathématiques usuels reconnus et directement accessibles dans la barre de raccourcis.</p>
+                        </div>
+
+                        <div class="guide-card">
+                            <div class="guide-card-title"><span>🔲</span> Opérateurs Logiques</div>
+                            <pre class="guide-code">ET (conjonction)
+OU (disjonction)
+NON (négation)</pre>
+                            <p class="guide-desc">Connecteurs logiques en français ou équivalents booléens.</p>
+                        </div>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>➗</span> Division Entière & Modulo</div>
+                        <pre class="guide-code">q ← a DIV b   (quotient entier)
+r ← a MOD b   (reste de la division)</pre>
+                        <p class="guide-desc"><code>DIV</code> renvoie le quotient entier, <code>MOD</code> renvoie le reste de la division entière.</p>
+                    </div>
+
+                    <div class="guide-card" style="margin-top: 4px;">
+                        <div class="guide-card-title"><span>🧮</span> Fonctions Mathématiques & Puissance</div>
+                        <pre class="guide-code">y ← x ^ n                 // Puissance (ex: 2 ^ 3 = 8)
+r ← sqrt(x)               // Racine carrée
+a ← abs(x)                // Valeur absolue
+m ← min(a, b)             // Minimum
+M ← max(a, b)             // Maximum
+n ← rand(min, max)        // Entier aléatoire entre min et max
+v ← arrondi(x)            // Arrondi au plus proche</pre>
+                        <p class="guide-desc">Toutes ces fonctions mathématiques sont intégrées et utilisables directement dans vos expressions et accessibles via les raccourcis.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts de l'Application (Ordre de dépendance) -->
+    <script src="js/lexer.js"></script>
+    <script src="js/parser.js"></script>
+    <script src="js/interpreter.js"></script>
+    <script src="js/examples.js"></script>
+    <script src="js/editor.js"></script>
+    <script src="js/app.js"></script>
+</body>
+
+</html>
+
