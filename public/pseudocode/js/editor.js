@@ -17,6 +17,7 @@ var PseudoCode = PseudoCode || {};
             this.activeLine = null;
             this.breakpoints = new Set();
             this.onChangeCallback = options.onChange || null;
+            this.onCursorChangeCallback = options.onCursorChange || null;
 
             // Robust History Manager for Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z / Ctrl+Y)
             this.history = [];
@@ -42,6 +43,7 @@ var PseudoCode = PseudoCode || {};
                 const isBoundary = e.inputType === 'insertLineBreak' || e.inputType === 'insertFromPaste';
                 this.recordHistory(isBoundary);
                 this.render();
+                this.notifyCursorChange();
                 if (this.onChangeCallback) this.onChangeCallback(this.getValue());
             });
 
@@ -49,6 +51,10 @@ var PseudoCode = PseudoCode || {};
             this.textarea.addEventListener('keydown', (e) => {
                 this.handleKeyDown(e);
             });
+
+            this.textarea.addEventListener('keyup', () => this.notifyCursorChange());
+            this.textarea.addEventListener('click', () => this.notifyCursorChange());
+            this.textarea.addEventListener('focus', () => this.notifyCursorChange());
 
             // Click line numbers for breakpoints
             if (this.lineNumbersEl) {
@@ -531,8 +537,8 @@ var PseudoCode = PseudoCode || {};
                 return;
             }
 
-            const lineHeight = 24; // matched in CSS
-            const paddingTop = 16;  // matched in CSS (padding: 16px)
+            const lineHeight = 22; // matched in CSS
+            const paddingTop = 14;  // matched in CSS (padding: 14px 16px)
             const top = paddingTop + (this.activeLine - 1) * lineHeight - this.textarea.scrollTop;
             this.currentLineMarker.style.display = 'block';
             this.currentLineMarker.style.top = `${top}px`;
@@ -545,6 +551,16 @@ var PseudoCode = PseudoCode || {};
                 this.textarea.scrollTop = Math.max(0, lineTop - editorHeight / 3);
                 this.syncScroll();
             }
+        }
+
+        notifyCursorChange() {
+            if (!this.onCursorChangeCallback) return;
+            const pos = this.textarea.selectionStart || 0;
+            const before = this.textarea.value.slice(0, pos);
+            const lines = before.split('\n');
+            const line = lines.length;
+            const col = lines[lines.length - 1].length + 1;
+            this.onCursorChangeCallback(line, col);
         }
 
         renderHighlight() {

@@ -17,6 +17,17 @@ var PseudoCode = PseudoCode || {};
     let pendingLireResolver = null;
     let estimatedSteps = 1;
 
+    const SVG_PLAY = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+    const SVG_PAUSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+    const SVG_SUN = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+    const SVG_MOON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>';
+    const SVG_FILE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>';
+    const SVG_CLOSE = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+    let openTabs = [];
+    let activeTabId = null;
+    let scratchCounter = 1;
+
     // DOM Elements
     let elements = {};
 
@@ -26,26 +37,23 @@ var PseudoCode = PseudoCode || {};
         initEditor();
         initExamplesList();
         initShortcuts();
+        initSnippetsToggle();
         initHistoryControls();
         initRetractableSidebar();
         initResizers();
         initExecutionControls();
         initLireModal();
         initHelpModal();
-
-        // Load saved or default code (with resetUndoHistory = true)
-        const savedCode = localStorage.getItem('pseudocode_fsat_code');
-        if (savedCode) {
-            editor.setValue(savedCode, true);
-        } else if (PseudoCode.EXAMPLES && PseudoCode.EXAMPLES.length > 0) {
-            loadExample(PseudoCode.EXAMPLES[0].id);
-        }
+        initAboutModal();
+        initGlobalShortcuts();
+        initTabs();
     }
 
     function cacheDOMElements() {
         elements = {
             appContainer: document.getElementById('app-container'),
             sidebar: document.getElementById('sidebar'),
+            btnActivityExplorer: document.getElementById('btn-activity-explorer'),
             btnToggleSidebar: document.getElementById('btn-toggle-sidebar'),
             btnOpenSidebar: document.getElementById('btn-open-sidebar'),
             btnUndo: document.getElementById('btn-undo'),
@@ -53,9 +61,11 @@ var PseudoCode = PseudoCode || {};
             examplesList: document.getElementById('examples-list'),
             themeToggle: document.getElementById('theme-toggle'),
             themeIcon: document.getElementById('theme-icon'),
-            themeText: document.getElementById('theme-text'),
+            btnToggleSnippets: document.getElementById('btn-toggle-snippets'),
             shortcutsBar: document.getElementById('shortcuts-bar'),
             editorPane: document.getElementById('editor-pane'),
+            editorTabs: document.getElementById('editor-tabs'),
+            btnNewTab: document.getElementById('btn-new-tab'),
             codeTextarea: document.getElementById('code-input'),
             codeHighlight: document.getElementById('code-highlight'),
             lineNumbers: document.getElementById('line-numbers'),
@@ -73,6 +83,8 @@ var PseudoCode = PseudoCode || {};
             speedSelect: document.getElementById('speed-select'),
             timelineSlider: document.getElementById('timeline-slider'),
             stepBadge: document.getElementById('step-badge'),
+            statusCursorPos: document.getElementById('status-cursor-pos'),
+            statusExecState: document.getElementById('status-exec-state'),
             variablesContent: document.getElementById('variables-content'),
             consoleOutput: document.getElementById('console-output'),
             btnClearConsole: document.getElementById('btn-clear-console'),
@@ -88,6 +100,11 @@ var PseudoCode = PseudoCode || {};
             btnHelp: document.getElementById('btn-help'),
             modalGuide: document.getElementById('modal-guide'),
             modalClose: document.getElementById('modal-close'),
+            // About Modal
+            btnAbout: document.getElementById('btn-about'),
+            modalAbout: document.getElementById('modal-about'),
+            modalAboutClose: document.getElementById('modal-about-close'),
+            btnCopyGithub: document.getElementById('btn-copy-github'),
         };
     }
 
@@ -109,31 +126,43 @@ var PseudoCode = PseudoCode || {};
         document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem('pseudocode_fsat_theme', theme);
         if (elements.themeIcon) {
-            elements.themeIcon.textContent = theme === 'dark' ? '☀️' : '🌙';
+            elements.themeIcon.innerHTML = theme === 'dark' ? SVG_SUN : SVG_MOON;
         }
-        if (elements.themeText) {
-            elements.themeText.textContent = theme === 'dark' ? 'Mode Clair' : 'Mode Sombre';
+        if (elements.themeToggle) {
+            elements.themeToggle.title = theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre';
         }
     }
 
-    // ─── Retractable Sidebar (Item 3) ────────────────────────
+    // ─── Retractable Sidebar & Activity Rail ─────────────────
+    function setSidebarCollapsed(collapsed) {
+        if (!elements.sidebar) return;
+        elements.sidebar.classList.toggle('collapsed', collapsed);
+        if (elements.btnActivityExplorer) {
+            elements.btnActivityExplorer.classList.toggle('active', !collapsed);
+        }
+        localStorage.setItem('pseudocode_sidebar_collapsed', collapsed ? 'true' : 'false');
+    }
+
     function initRetractableSidebar() {
         const isCollapsed = localStorage.getItem('pseudocode_sidebar_collapsed') === 'true';
-        if (isCollapsed && elements.sidebar) {
-            elements.sidebar.classList.add('collapsed');
+        setSidebarCollapsed(isCollapsed);
+
+        if (elements.btnActivityExplorer) {
+            elements.btnActivityExplorer.addEventListener('click', () => {
+                const currentlyCollapsed = elements.sidebar.classList.contains('collapsed');
+                setSidebarCollapsed(!currentlyCollapsed);
+            });
         }
 
         if (elements.btnToggleSidebar) {
             elements.btnToggleSidebar.addEventListener('click', () => {
-                elements.sidebar.classList.add('collapsed');
-                localStorage.setItem('pseudocode_sidebar_collapsed', 'true');
+                setSidebarCollapsed(true);
             });
         }
 
         if (elements.btnOpenSidebar) {
             elements.btnOpenSidebar.addEventListener('click', () => {
-                elements.sidebar.classList.remove('collapsed');
-                localStorage.setItem('pseudocode_sidebar_collapsed', 'false');
+                setSidebarCollapsed(false);
             });
         }
     }
@@ -239,7 +268,194 @@ var PseudoCode = PseudoCode || {};
             currentLineMarker: elements.activeLineMarker,
             onChange: (code) => {
                 localStorage.setItem('pseudocode_fsat_code', code);
+                const tab = openTabs.find(t => t.id === activeTabId);
+                if (tab) {
+                    tab.code = code;
+                    saveTabsState();
+                }
+            },
+            onCursorChange: (line, col) => {
+                if (elements.statusCursorPos) {
+                    elements.statusCursorPos.textContent = `Ln ${line}, Col ${col}`;
+                }
             }
+        });
+    }
+
+    function setExecStatusText(label) {
+        if (elements.statusExecState) {
+            elements.statusExecState.textContent = label;
+        }
+    }
+
+    function initSnippetsToggle() {
+        if (!elements.btnToggleSnippets || !elements.shortcutsBar) return;
+        const isHidden = localStorage.getItem('pseudocode_snippets_hidden') === 'true';
+        if (isHidden) {
+            elements.shortcutsBar.classList.add('hidden');
+        } else {
+            elements.btnToggleSnippets.classList.add('active');
+        }
+
+        elements.btnToggleSnippets.addEventListener('click', () => {
+            const hidden = elements.shortcutsBar.classList.toggle('hidden');
+            elements.btnToggleSnippets.classList.toggle('active', !hidden);
+            localStorage.setItem('pseudocode_snippets_hidden', hidden ? 'true' : 'false');
+        });
+    }
+
+    function initGlobalShortcuts() {
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                if (!pendingLireResolver) {
+                    e.preventDefault();
+                    handleRunClick();
+                }
+            } else if (e.key === 'Escape') {
+                if (elements.modalGuide && elements.modalGuide.classList.contains('active')) {
+                    elements.modalGuide.classList.remove('active');
+                }
+                if (elements.modalAbout && elements.modalAbout.classList.contains('active')) {
+                    closeAboutModal();
+                }
+            }
+        });
+    }
+
+    // ─── Multi-Tab Editor Management ─────────────────────────
+    function saveTabsState() {
+        try {
+            localStorage.setItem('pseudocode_fsat_tabs', JSON.stringify(openTabs));
+            if (activeTabId) {
+                localStorage.setItem('pseudocode_fsat_active_tab', activeTabId);
+            }
+        } catch (_) {
+            // Ignore quota issues
+        }
+    }
+
+    function initTabs() {
+        if (elements.btnNewTab) {
+            elements.btnNewTab.addEventListener('click', createBlankTab);
+        }
+
+        try {
+            const rawTabs = localStorage.getItem('pseudocode_fsat_tabs');
+            const savedActive = localStorage.getItem('pseudocode_fsat_active_tab');
+            if (rawTabs) {
+                const parsed = JSON.parse(rawTabs);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    openTabs = parsed;
+                    const target = openTabs.find(t => t.id === savedActive) || openTabs[0];
+                    activateTab(target.id, true);
+                    return;
+                }
+            }
+        } catch (_) {
+            // Fallback below
+        }
+
+        const savedCode = localStorage.getItem('pseudocode_fsat_code');
+        if (savedCode) {
+            openTabs = [{ id: 'tab_draft', title: 'algorithme.pseudo', code: savedCode, exampleId: null }];
+            activateTab('tab_draft', true);
+        } else if (PseudoCode.EXAMPLES && PseudoCode.EXAMPLES.length > 0) {
+            const first = PseudoCode.EXAMPLES[0];
+            openTabs = [{ id: `ex_${first.id}`, title: `${first.id}.pseudo`, code: first.code, exampleId: first.id }];
+            activateTab(openTabs[0].id, true);
+        }
+    }
+
+    function renderTabs() {
+        if (!elements.editorTabs) return;
+        elements.editorTabs.innerHTML = '';
+
+        openTabs.forEach((tab) => {
+            const tabEl = document.createElement('div');
+            tabEl.className = 'editor-tab' + (tab.id === activeTabId ? ' active' : '');
+            tabEl.setAttribute('role', 'tab');
+            tabEl.setAttribute('aria-selected', tab.id === activeTabId ? 'true' : 'false');
+            tabEl.title = tab.title;
+
+            const iconSpan = document.createElement('span');
+            iconSpan.className = 'editor-tab-icon';
+            iconSpan.innerHTML = SVG_FILE;
+
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = tab.title;
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'editor-tab-close';
+            closeBtn.title = 'Fermer';
+            closeBtn.setAttribute('aria-label', `Fermer ${tab.title}`);
+            closeBtn.innerHTML = SVG_CLOSE;
+            closeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeTab(tab.id);
+            });
+
+            tabEl.addEventListener('click', () => activateTab(tab.id));
+            tabEl.appendChild(iconSpan);
+            tabEl.appendChild(titleSpan);
+            tabEl.appendChild(closeBtn);
+            elements.editorTabs.appendChild(tabEl);
+        });
+    }
+
+    function activateTab(tabId, skipCurrentSave) {
+        if (!skipCurrentSave && activeTabId && editor) {
+            const prevTab = openTabs.find(t => t.id === activeTabId);
+            if (prevTab) prevTab.code = editor.getValue();
+        }
+
+        const nextTab = openTabs.find(t => t.id === tabId);
+        if (!nextTab) return;
+
+        activeTabId = nextTab.id;
+        abortCurrentExecution();
+        editor.setValue(nextTab.code, true);
+        editor.notifyCursorChange();
+        resetExecutionState();
+        localStorage.setItem('pseudocode_fsat_code', nextTab.code);
+        saveTabsState();
+        renderTabs();
+        syncExplorerSelection(nextTab.exampleId);
+    }
+
+    function createBlankTab() {
+        const id = `scratch_${Date.now()}_${scratchCounter}`;
+        const title = `algorithme_${scratchCounter}.pseudo`;
+        scratchCounter++;
+        const template = `Algorithme NouvelAlgorithme\nVariables\n    \nDébut\n    \nFin`;
+        openTabs.push({ id, title, code: template, exampleId: null });
+        activateTab(id);
+    }
+
+    function closeTab(tabId) {
+        const idx = openTabs.findIndex(t => t.id === tabId);
+        if (idx === -1) return;
+
+        if (openTabs.length === 1) {
+            const template = `Algorithme MonAlgorithme\nVariables\n    \nDébut\n    \nFin`;
+            openTabs[0] = { id: 'tab_draft', title: 'algorithme.pseudo', code: template, exampleId: null };
+            activateTab('tab_draft', true);
+            return;
+        }
+
+        openTabs.splice(idx, 1);
+        if (activeTabId === tabId) {
+            const next = openTabs[Math.min(idx, openTabs.length - 1)];
+            activateTab(next.id, true);
+        } else {
+            saveTabsState();
+            renderTabs();
+        }
+    }
+
+    function syncExplorerSelection(exampleId) {
+        document.querySelectorAll('.example-item').forEach((el) => {
+            el.classList.toggle('active', Boolean(exampleId && el.dataset.exampleId === exampleId));
         });
     }
 
@@ -252,16 +468,15 @@ var PseudoCode = PseudoCode || {};
             const li = document.createElement('li');
             li.className = 'example-item' + (idx === 0 ? ' active' : '');
             li.dataset.exampleId = ex.id;
+            li.title = ex.description;
             li.innerHTML = `
-                <div class="example-item-header">
+                <span class="example-file-icon">${SVG_FILE}</span>
+                <div class="example-item-text">
                     <span class="example-title">${ex.title}</span>
-                    <span class="example-badge">${ex.badge}</span>
+                    <span class="example-meta">${ex.badge}</span>
                 </div>
-                <div class="example-desc">${ex.description}</div>
             `;
             li.addEventListener('click', () => {
-                document.querySelectorAll('.example-item').forEach(el => el.classList.remove('active'));
-                li.classList.add('active');
                 loadExample(ex.id);
             });
             elements.examplesList.appendChild(li);
@@ -270,12 +485,22 @@ var PseudoCode = PseudoCode || {};
 
     function loadExample(id) {
         const found = PseudoCode.EXAMPLES.find(e => e.id === id);
-        if (found) {
-            abortCurrentExecution();
-            editor.setValue(found.code, true);
-            resetExecutionState();
-            printConsole(`✓ Exemple officiel chargé : ${found.title}\nCliquez sur "▶ Exécuter" pour lancer la simulation interactive.`, 'info');
+        if (!found) return;
+
+        const tabId = `ex_${found.id}`;
+        const existing = openTabs.find(t => t.id === tabId);
+        if (existing) {
+            activateTab(tabId);
+        } else {
+            openTabs.push({
+                id: tabId,
+                title: `${found.id}.pseudo`,
+                code: found.code,
+                exampleId: found.id
+            });
+            activateTab(tabId);
         }
+        printConsole(`Exemple chargé : ${found.title}`, 'info');
     }
 
     // ─── Undo / Redo History Controls ─────────────────────────
@@ -301,7 +526,7 @@ var PseudoCode = PseudoCode || {};
             {
                 title: 'Modèles & Variables',
                 items: [
-                    { label: '📄 Squelette', fullWidth: true, title: "Squelette officiel complet d'un algorithme canonique", action: 'skeleton', category: 'template' },
+                    { label: 'Squelette', fullWidth: true, title: "Squelette officiel complet d'un algorithme canonique", action: 'skeleton', category: 'template' },
                     { label: '+ Variable', title: "Déclaration d'une variable : nom : type", action: 'var', category: 'template' },
                     { label: '+ Constante', title: "Déclaration d'une constante : NOM ← valeur : type", action: 'const', category: 'template' },
                 ]
@@ -448,7 +673,7 @@ var PseudoCode = PseudoCode || {};
         try {
             PseudoCode.coerceInput(raw, type);
         } catch (err) {
-            elements.modalLireError.textContent = `❌ ${err.message}`;
+            elements.modalLireError.textContent = err.message;
             elements.modalLireError.classList.add('visible');
             elements.modalLireInput.focus();
             return;
@@ -549,10 +774,11 @@ var PseudoCode = PseudoCode || {};
         elements.btnPrev.disabled = true;
         elements.btnNext.disabled = false;
         elements.btnPlay.disabled = true;
-        elements.btnPlay.innerHTML = '<span>▶</span> Lecture';
+        elements.btnPlay.innerHTML = `${SVG_PLAY}<span>Lecture</span>`;
         elements.btnRun.disabled = false;
         elements.consoleOutput.textContent = '';
         renderVariablesPanel({});
+        setExecStatusText('Prêt');
     }
 
     function handleResetClick() {
@@ -565,7 +791,8 @@ var PseudoCode = PseudoCode || {};
         if (executionState === 'paused') {
             // Resume continuous execution
             executionState = 'running';
-            elements.btnPlay.innerHTML = '<span>⏸</span> Pause';
+            setExecStatusText('Exécution');
+            elements.btnPlay.innerHTML = `${SVG_PAUSE}<span>Pause</span>`;
             elements.btnPlay.disabled = false;
             if (stepAdvanceResolver) {
                 const res = stepAdvanceResolver;
@@ -577,7 +804,8 @@ var PseudoCode = PseudoCode || {};
 
         resetExecutionState();
         executionState = 'running';
-        elements.btnPlay.innerHTML = '<span>⏸</span> Pause';
+        setExecStatusText('Exécution');
+        elements.btnPlay.innerHTML = `${SVG_PAUSE}<span>Pause</span>`;
         elements.btnPlay.disabled = false;
         await startInterpreterExecution();
     }
@@ -587,12 +815,14 @@ var PseudoCode = PseudoCode || {};
         if (executionState === 'running') {
             // Pause
             executionState = 'paused';
-            elements.btnPlay.innerHTML = '<span>▶</span> Lecture';
-            printConsole("⏸ Simulation en pause. Cliquez sur Suivant › ou Lecture pour continuer.", 'info');
+            setExecStatusText('En pause');
+            elements.btnPlay.innerHTML = `${SVG_PLAY}<span>Lecture</span>`;
+            printConsole("Simulation en pause. Cliquez sur Suivant ou Lecture pour continuer.", 'info');
         } else if (executionState === 'paused') {
             // Resume
             executionState = 'running';
-            elements.btnPlay.innerHTML = '<span>⏸</span> Pause';
+            setExecStatusText('Exécution');
+            elements.btnPlay.innerHTML = `${SVG_PAUSE}<span>Pause</span>`;
             if (stepAdvanceResolver) {
                 const res = stepAdvanceResolver;
                 stepAdvanceResolver = null;
@@ -602,17 +832,19 @@ var PseudoCode = PseudoCode || {};
             // Replay from beginning
             jumpToHistoricalStep(0);
             executionState = 'paused';
+            setExecStatusText('En pause');
             elements.btnPlay.disabled = false;
         }
     }
 
-    // Click "Suivant ›" (Step-by-step)
+    // Click "Suivant" (Step-by-step)
     async function handleNextClick() {
         // If not started yet:
         if (executionState === 'idle') {
             resetExecutionState();
             executionState = 'paused'; // pause after each step
-            elements.btnPlay.innerHTML = '<span>▶</span> Lecture';
+            setExecStatusText('En pause');
+            elements.btnPlay.innerHTML = `${SVG_PLAY}<span>Lecture</span>`;
             elements.btnPlay.disabled = false;
             await startInterpreterExecution();
             return;
@@ -629,7 +861,8 @@ var PseudoCode = PseudoCode || {};
         // If currently running, pause it:
         if (executionState === 'running') {
             executionState = 'paused';
-            elements.btnPlay.innerHTML = '<span>▶</span> Lecture';
+            setExecStatusText('En pause');
+            elements.btnPlay.innerHTML = `${SVG_PLAY}<span>Lecture</span>`;
         }
 
         // Advance one single step
@@ -640,7 +873,7 @@ var PseudoCode = PseudoCode || {};
         }
     }
 
-    // Click "‹ Précédent"
+    // Click "Précédent"
     function handlePrevClick() {
         if (currentStep > 0) {
             jumpToHistoricalStep(currentStep - 1);
@@ -650,12 +883,13 @@ var PseudoCode = PseudoCode || {};
     async function startInterpreterExecution() {
         const code = editor.getValue().trim();
         if (!code) {
-            printConsole("⚠️ L'éditeur est vide. Entrez du pseudocode ou sélectionnez un exemple.", 'error');
+            printConsole("L'éditeur est vide. Saisissez un algorithme ou sélectionnez un exemple.", 'error');
             executionState = 'idle';
+            setExecStatusText('Prêt');
             return;
         }
 
-        printConsole("▶ Lancement de l'analyse et de l'exécution interactive...", 'info');
+        printConsole("Exécution démarrée...", 'info');
 
         try {
             // 1. Lexer
@@ -699,7 +933,8 @@ var PseudoCode = PseudoCode || {};
             await interpreter.run();
 
             executionState = 'finished';
-            elements.btnPlay.innerHTML = '<span>▶</span> Rejouer';
+            setExecStatusText('Terminé');
+            elements.btnPlay.innerHTML = `${SVG_PLAY}<span>Rejouer</span>`;
             elements.btnPlay.disabled = false;
             elements.btnNext.disabled = currentStep >= snapshots.length - 1;
             elements.btnPrev.disabled = currentStep <= 0;
@@ -707,12 +942,13 @@ var PseudoCode = PseudoCode || {};
 
         } catch (err) {
             executionState = 'idle';
+            setExecStatusText('Erreur');
             if (err.message === 'EXECUTION_ABORTED') return;
             if (err instanceof PseudoCode.PseudoCodeError) {
-                printConsole(`❌ Erreur [Ligne ${err.line}] : ${err.message}`, 'error');
+                printConsole(`Erreur [Ligne ${err.line}] : ${err.message}`, 'error');
                 editor.setActiveLine(err.line);
             } else {
-                printConsole(`❌ Erreur : ${err.message}`, 'error');
+                printConsole(`Erreur : ${err.message}`, 'error');
             }
         }
     }
@@ -935,6 +1171,54 @@ var PseudoCode = PseudoCode || {};
             elements.modalGuide.addEventListener('click', (e) => {
                 if (e.target === elements.modalGuide) {
                     elements.modalGuide.classList.remove('active');
+                }
+            });
+        }
+    }
+
+    // ─── Modal About & Credits ───────────────────────────────
+    function openAboutModal() {
+        if (!elements.modalAbout) return;
+        elements.modalAbout.classList.add('active');
+        if (elements.btnAbout) elements.btnAbout.classList.add('active');
+    }
+
+    function closeAboutModal() {
+        if (!elements.modalAbout) return;
+        elements.modalAbout.classList.remove('active');
+        if (elements.btnAbout) elements.btnAbout.classList.remove('active');
+    }
+
+    function initAboutModal() {
+        if (elements.btnAbout && elements.modalAbout) {
+            elements.btnAbout.addEventListener('click', openAboutModal);
+        }
+        if (elements.modalAboutClose && elements.modalAbout) {
+            elements.modalAboutClose.addEventListener('click', closeAboutModal);
+        }
+        if (elements.modalAbout) {
+            elements.modalAbout.addEventListener('click', (e) => {
+                if (e.target === elements.modalAbout) {
+                    closeAboutModal();
+                }
+            });
+        }
+        if (elements.btnCopyGithub) {
+            elements.btnCopyGithub.addEventListener('click', async () => {
+                const url = 'https://github.com/boujahdyassine';
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(url);
+                    }
+                    const prev = elements.btnCopyGithub.textContent;
+                    elements.btnCopyGithub.textContent = 'Copié';
+                    setTimeout(() => {
+                        if (elements.btnCopyGithub) {
+                            elements.btnCopyGithub.textContent = prev || 'Copier';
+                        }
+                    }, 1500);
+                } catch (_) {
+                    // Ignore clipboard permission restrictions
                 }
             });
         }

@@ -366,17 +366,17 @@ var PseudoCode = PseudoCode || {};
                 if (this.outputText.length > 0 && !this.outputText.endsWith('\n')) {
                     this.outputText += '\n';
                 }
-                this.outputText += '✓ Fin de l\'algorithme.\n';
+                this.outputText += 'Fin de l\'algorithme.\n';
                 await this.addSnapshot(endLine, 'Fin de l\'algorithme');
             } catch (err) {
                 if (err.message === 'EXECUTION_ABORTED') {
                     return this.snapshots;
                 }
                 if (err instanceof PseudoCode.PseudoCodeError) {
-                    this.outputText += `\n❌ Erreur ligne ${err.line} : ${err.message}`;
+                    this.outputText += `\nErreur ligne ${err.line} : ${err.message}`;
                     await this.addSnapshot(err.line, `Erreur : ${err.message}`);
                 } else {
-                    this.outputText += `\n❌ Erreur interne : ${err.message}`;
+                    this.outputText += `\nErreur interne : ${err.message}`;
                     await this.addSnapshot(0, `Erreur interne : ${err.message}`);
                 }
             }

@@ -2,24 +2,14 @@
   "name": "pseudocode-gi1-2",
   "version": "1.0.0",
   "description": "PseudoCode GI1-2 Offline Desktop App",
-  "main": "main.js",
+  "private": true,
   "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder --win portable --publish never"
-  },
-  "build": {
-    "appId": "com.fsa.pseudocode.gi",
-    "productName": "PseudoCode GI1-2",
-    "files": [
-      "main.js",
-      "www/**/*"
-    ],
-    "win": {
-      "target": "portable"
-    }
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build --no-bundle"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^25.1.8"
+    "@tauri-apps/cli": "^2.2.0"
   }
 }
+
