@@ -537,8 +537,9 @@ var PseudoCode = PseudoCode || {};
                 return;
             }
 
-            const lineHeight = 22; // matched in CSS
-            const paddingTop = 14;  // matched in CSS (padding: 14px 16px)
+            const computed = window.getComputedStyle(this.textarea);
+            const lineHeight = parseFloat(computed.lineHeight) || 22;
+            const paddingTop = parseFloat(computed.paddingTop) || 14;
             const top = paddingTop + (this.activeLine - 1) * lineHeight - this.textarea.scrollTop;
             this.currentLineMarker.style.display = 'block';
             this.currentLineMarker.style.top = `${top}px`;

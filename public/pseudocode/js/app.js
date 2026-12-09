@@ -27,6 +27,8 @@ var PseudoCode = PseudoCode || {};
     let openTabs = [];
     let activeTabId = null;
     let scratchCounter = 1;
+    let uiZoom = 1;
+    let editorFontSize = 13.5;
 
     // DOM Elements
     let elements = {};
@@ -34,6 +36,7 @@ var PseudoCode = PseudoCode || {};
     function init() {
         cacheDOMElements();
         initTheme();
+        initZoomAndFont();
         initEditor();
         initExamplesList();
         initShortcuts();
@@ -45,6 +48,7 @@ var PseudoCode = PseudoCode || {};
         initLireModal();
         initHelpModal();
         initAboutModal();
+        initSettingsModal();
         initGlobalShortcuts();
         initTabs();
     }
@@ -105,6 +109,22 @@ var PseudoCode = PseudoCode || {};
             modalAbout: document.getElementById('modal-about'),
             modalAboutClose: document.getElementById('modal-about-close'),
             btnCopyGithub: document.getElementById('btn-copy-github'),
+            // Settings Modal
+            btnSettings: document.getElementById('btn-settings'),
+            modalSettings: document.getElementById('modal-settings'),
+            modalSettingsClose: document.getElementById('modal-settings-close'),
+            btnZoomOut: document.getElementById('btn-zoom-out'),
+            btnZoomIn: document.getElementById('btn-zoom-in'),
+            btnZoomReset: document.getElementById('btn-zoom-reset'),
+            settingZoomValue: document.getElementById('setting-zoom-value'),
+            btnThemeDark: document.getElementById('btn-theme-dark'),
+            btnThemeLight: document.getElementById('btn-theme-light'),
+            btnFontDec: document.getElementById('btn-font-dec'),
+            btnFontInc: document.getElementById('btn-font-inc'),
+            settingFontValue: document.getElementById('setting-font-value'),
+            settingToggleExplorer: document.getElementById('setting-toggle-explorer'),
+            settingToggleSnippets: document.getElementById('setting-toggle-snippets'),
+            btnSettingsResetAll: document.getElementById('btn-settings-reset-all'),
         };
     }
 
@@ -131,6 +151,49 @@ var PseudoCode = PseudoCode || {};
         if (elements.themeToggle) {
             elements.themeToggle.title = theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre';
         }
+        if (elements.btnThemeDark) {
+            elements.btnThemeDark.classList.toggle('active', theme === 'dark');
+        }
+        if (elements.btnThemeLight) {
+            elements.btnThemeLight.classList.toggle('active', theme === 'light');
+        }
+    }
+
+    // ─── UI Zoom & Editor Font Size ──────────────────────────
+    function applyUiZoom(nextZoom) {
+        const clamped = Math.min(1.5, Math.max(0.7, Math.round(nextZoom * 10) / 10));
+        uiZoom = clamped;
+        document.documentElement.style.zoom = String(clamped);
+        localStorage.setItem('pseudocode_fsat_ui_zoom', String(clamped));
+        if (elements.settingZoomValue) {
+            elements.settingZoomValue.textContent = `${Math.round(clamped * 100)}%`;
+        }
+        if (editor) {
+            editor.updateActiveLineMarker();
+        }
+    }
+
+    function applyEditorFontSize(nextSize) {
+        const clamped = Math.min(20, Math.max(11, Math.round(nextSize * 2) / 2));
+        editorFontSize = clamped;
+        const lineHeight = Math.round(clamped * 1.63);
+        document.documentElement.style.setProperty('--editor-font-size', `${clamped}px`);
+        document.documentElement.style.setProperty('--editor-line-height', `${lineHeight}px`);
+        localStorage.setItem('pseudocode_fsat_font_size', String(clamped));
+        if (elements.settingFontValue) {
+            elements.settingFontValue.textContent = `${clamped}px`;
+        }
+        if (editor) {
+            editor.updateActiveLineMarker();
+        }
+    }
+
+    function initZoomAndFont() {
+        const savedZoom = parseFloat(localStorage.getItem('pseudocode_fsat_ui_zoom'));
+        applyUiZoom(!isNaN(savedZoom) ? savedZoom : 1);
+
+        const savedFont = parseFloat(localStorage.getItem('pseudocode_fsat_font_size'));
+        applyEditorFontSize(!isNaN(savedFont) ? savedFont : 13.5);
     }
 
     // ─── Retractable Sidebar & Activity Rail ─────────────────
@@ -139,6 +202,9 @@ var PseudoCode = PseudoCode || {};
         elements.sidebar.classList.toggle('collapsed', collapsed);
         if (elements.btnActivityExplorer) {
             elements.btnActivityExplorer.classList.toggle('active', !collapsed);
+        }
+        if (elements.settingToggleExplorer) {
+            elements.settingToggleExplorer.checked = !collapsed;
         }
         localStorage.setItem('pseudocode_sidebar_collapsed', collapsed ? 'true' : 'false');
     }
@@ -184,9 +250,13 @@ var PseudoCode = PseudoCode || {};
         // Horizontal Resizer (Editor <-> Output Pane)
         if (elements.resizerHorizontal && elements.outputPane) {
             let isDragging = false;
+            let startX = 0;
+            let startWidth = 0;
 
             const onMouseDown = (e) => {
                 isDragging = true;
+                startX = e.clientX;
+                startWidth = elements.outputPane.offsetWidth;
                 elements.resizerHorizontal.classList.add('resizing');
                 document.body.style.cursor = 'col-resize';
                 document.body.style.userSelect = 'none';
@@ -194,10 +264,10 @@ var PseudoCode = PseudoCode || {};
 
             const onMouseMove = (e) => {
                 if (!isDragging) return;
-                const containerRect = elements.appContainer.getBoundingClientRect();
-                const newWidth = containerRect.right - e.clientX;
+                const zoomFactor = uiZoom || 1;
+                const newWidth = startWidth - (e.clientX - startX) / zoomFactor;
                 const minWidth = 260;
-                const maxWidth = containerRect.width - 320;
+                const maxWidth = elements.appContainer.offsetWidth - 320;
 
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     elements.outputPane.style.width = `${newWidth}px`;
@@ -222,9 +292,13 @@ var PseudoCode = PseudoCode || {};
         // Vertical Resizer (Variables <-> Console)
         if (elements.resizerVertical && elements.variablesSection && elements.outputPane) {
             let isDragging = false;
+            let startY = 0;
+            let startHeight = 0;
 
             const onMouseDown = (e) => {
                 isDragging = true;
+                startY = e.clientY;
+                startHeight = elements.variablesSection.offsetHeight;
                 elements.resizerVertical.classList.add('resizing');
                 document.body.style.cursor = 'row-resize';
                 document.body.style.userSelect = 'none';
@@ -232,10 +306,10 @@ var PseudoCode = PseudoCode || {};
 
             const onMouseMove = (e) => {
                 if (!isDragging) return;
-                const outputRect = elements.outputPane.getBoundingClientRect();
-                const newHeight = e.clientY - outputRect.top;
+                const zoomFactor = uiZoom || 1;
+                const newHeight = startHeight + (e.clientY - startY) / zoomFactor;
                 const minHeight = 90;
-                const maxHeight = outputRect.height - 90;
+                const maxHeight = elements.outputPane.offsetHeight - 90;
 
                 if (newHeight >= minHeight && newHeight <= maxHeight) {
                     elements.variablesSection.style.flex = 'none';
@@ -288,35 +362,78 @@ var PseudoCode = PseudoCode || {};
         }
     }
 
+    function setSnippetsHidden(hidden) {
+        if (!elements.shortcutsBar) return;
+        elements.shortcutsBar.classList.toggle('hidden', hidden);
+        if (elements.btnToggleSnippets) {
+            elements.btnToggleSnippets.classList.toggle('active', !hidden);
+        }
+        if (elements.settingToggleSnippets) {
+            elements.settingToggleSnippets.checked = !hidden;
+        }
+        localStorage.setItem('pseudocode_snippets_hidden', hidden ? 'true' : 'false');
+    }
+
     function initSnippetsToggle() {
         if (!elements.btnToggleSnippets || !elements.shortcutsBar) return;
         const isHidden = localStorage.getItem('pseudocode_snippets_hidden') === 'true';
-        if (isHidden) {
-            elements.shortcutsBar.classList.add('hidden');
-        } else {
-            elements.btnToggleSnippets.classList.add('active');
-        }
+        setSnippetsHidden(isHidden);
 
         elements.btnToggleSnippets.addEventListener('click', () => {
-            const hidden = elements.shortcutsBar.classList.toggle('hidden');
-            elements.btnToggleSnippets.classList.toggle('active', !hidden);
-            localStorage.setItem('pseudocode_snippets_hidden', hidden ? 'true' : 'false');
+            const nextHidden = !elements.shortcutsBar.classList.contains('hidden');
+            setSnippetsHidden(nextHidden);
         });
     }
 
     function initGlobalShortcuts() {
         window.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            const isCtrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+
+            if (isCtrl && e.key === 'Enter') {
                 if (!pendingLireResolver) {
                     e.preventDefault();
                     handleRunClick();
                 }
-            } else if (e.key === 'Escape') {
+                return;
+            }
+
+            if (isCtrl && (e.key === '-' || e.key === '_' || e.code === 'Minus' || e.code === 'NumpadSubtract')) {
+                e.preventDefault();
+                applyUiZoom(uiZoom - 0.1);
+                return;
+            }
+
+            if (isCtrl && (e.key === '+' || e.key === '=' || e.code === 'Equal' || e.code === 'NumpadAdd')) {
+                e.preventDefault();
+                applyUiZoom(uiZoom + 0.1);
+                return;
+            }
+
+            if (isCtrl && (e.key === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) {
+                e.preventDefault();
+                applyUiZoom(1);
+                return;
+            }
+
+            if (isCtrl && (e.key === ',' || e.code === 'Comma')) {
+                e.preventDefault();
+                if (elements.modalSettings && elements.modalSettings.classList.contains('active')) {
+                    closeSettingsModal();
+                } else {
+                    openSettingsModal();
+                }
+                return;
+            }
+
+            if (e.key === 'Escape') {
                 if (elements.modalGuide && elements.modalGuide.classList.contains('active')) {
                     elements.modalGuide.classList.remove('active');
                 }
                 if (elements.modalAbout && elements.modalAbout.classList.contains('active')) {
                     closeAboutModal();
+                }
+                if (elements.modalSettings && elements.modalSettings.classList.contains('active')) {
+                    closeSettingsModal();
                 }
             }
         });
@@ -1220,6 +1337,99 @@ var PseudoCode = PseudoCode || {};
                 } catch (_) {
                     // Ignore clipboard permission restrictions
                 }
+            });
+        }
+    }
+
+    // ─── Modal Settings ──────────────────────────────────────
+    function syncSettingsModalState() {
+        const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+        if (elements.settingZoomValue) {
+            elements.settingZoomValue.textContent = `${Math.round(uiZoom * 100)}%`;
+        }
+        if (elements.settingFontValue) {
+            elements.settingFontValue.textContent = `${editorFontSize}px`;
+        }
+        if (elements.btnThemeDark) {
+            elements.btnThemeDark.classList.toggle('active', theme === 'dark');
+        }
+        if (elements.btnThemeLight) {
+            elements.btnThemeLight.classList.toggle('active', theme === 'light');
+        }
+        if (elements.settingToggleExplorer && elements.sidebar) {
+            elements.settingToggleExplorer.checked = !elements.sidebar.classList.contains('collapsed');
+        }
+        if (elements.settingToggleSnippets && elements.shortcutsBar) {
+            elements.settingToggleSnippets.checked = !elements.shortcutsBar.classList.contains('hidden');
+        }
+    }
+
+    function openSettingsModal() {
+        if (!elements.modalSettings) return;
+        syncSettingsModalState();
+        elements.modalSettings.classList.add('active');
+        if (elements.btnSettings) elements.btnSettings.classList.add('active');
+    }
+
+    function closeSettingsModal() {
+        if (!elements.modalSettings) return;
+        elements.modalSettings.classList.remove('active');
+        if (elements.btnSettings) elements.btnSettings.classList.remove('active');
+    }
+
+    function initSettingsModal() {
+        if (elements.btnSettings && elements.modalSettings) {
+            elements.btnSettings.addEventListener('click', openSettingsModal);
+        }
+        if (elements.modalSettingsClose && elements.modalSettings) {
+            elements.modalSettingsClose.addEventListener('click', closeSettingsModal);
+        }
+        if (elements.modalSettings) {
+            elements.modalSettings.addEventListener('click', (e) => {
+                if (e.target === elements.modalSettings) {
+                    closeSettingsModal();
+                }
+            });
+        }
+        if (elements.btnZoomOut) {
+            elements.btnZoomOut.addEventListener('click', () => applyUiZoom(uiZoom - 0.1));
+        }
+        if (elements.btnZoomIn) {
+            elements.btnZoomIn.addEventListener('click', () => applyUiZoom(uiZoom + 0.1));
+        }
+        if (elements.btnZoomReset) {
+            elements.btnZoomReset.addEventListener('click', () => applyUiZoom(1));
+        }
+        if (elements.btnThemeDark) {
+            elements.btnThemeDark.addEventListener('click', () => applyTheme('dark'));
+        }
+        if (elements.btnThemeLight) {
+            elements.btnThemeLight.addEventListener('click', () => applyTheme('light'));
+        }
+        if (elements.btnFontDec) {
+            elements.btnFontDec.addEventListener('click', () => applyEditorFontSize(editorFontSize - 1));
+        }
+        if (elements.btnFontInc) {
+            elements.btnFontInc.addEventListener('click', () => applyEditorFontSize(editorFontSize + 1));
+        }
+        if (elements.settingToggleExplorer) {
+            elements.settingToggleExplorer.addEventListener('change', (e) => {
+                setSidebarCollapsed(!e.target.checked);
+            });
+        }
+        if (elements.settingToggleSnippets) {
+            elements.settingToggleSnippets.addEventListener('change', (e) => {
+                setSnippetsHidden(!e.target.checked);
+            });
+        }
+        if (elements.btnSettingsResetAll) {
+            elements.btnSettingsResetAll.addEventListener('click', () => {
+                applyUiZoom(1);
+                applyEditorFontSize(13.5);
+                applyTheme('dark');
+                setSidebarCollapsed(false);
+                setSnippetsHidden(false);
+                syncSettingsModalState();
             });
         }
     }
